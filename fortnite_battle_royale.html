@@ -3125,12 +3125,13 @@ function toggleBuild(type){
 /* ---- editing ---- */
 function handleEditKey(){
   if(editTarget || editSelections.size > 0){ confirmEdit(); return; }
-  if(buildMode) return;
 
   const origin=playerEyePos();
   const dir=aimDirection();
   const hit=raycastWorld(origin,dir,7);
   if(hit && hit.structure && hit.structure.owner==='player'){
+    // G switches from build mode to editing the aimed piece (Fortnite behaviour)
+    if(buildMode){ buildMode=null; previewGroup.visible=false; updateHUD(true); }
     enterEdit(hit.structure);
     return;
   }
@@ -6026,13 +6027,17 @@ window.__dbg = {
   get buildMode(){ return !!buildMode; },
   get buildPiece(){ return buildMode || null; },
   get buildMat(){ return buildMat; },
-  get structures(){ return structures.length; },
+  get structures(){ return structures.reduce((n,s)=>n+(s.ghost?0:1),0); },
+  get ghosts(){ return structures.reduce((n,s)=>n+(s.ghost?1:0),0); },
+  get structTypes(){ return structures.filter(s=>!s.ghost).map(s=>s.type).join(','); },
   get mats(){ return getMats(); },
   get weapon(){ return player.weapon; },
   get ammo(){ return player.mag && player.mag.slice ? player.mag.slice() : player.mag; },
   get reloading(){ return !!player.reloading; },
   get editTarget(){ return !!editTarget; },
   get editSel(){ return editSelections.size; },
+  get editProbe(){ const h=editRaycast(); return h? {idx:h.idx, col:h.col, row:h.row} : null; },
+  get aimProbe(){ const h=raycastWorld(playerEyePos(),aimDirection(),9); return h? {dist:+h.dist.toFixed(2), structure:!!h.structure, owner:h.structure?h.structure.owner:null, hasTile:!!(h.collider&&h.collider.tile)} : null; },
   get fps(){ return state.fps; },
   get scores(){ return state.scores ? state.scores.slice() : null; },
 };
