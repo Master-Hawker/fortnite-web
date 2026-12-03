@@ -2866,6 +2866,7 @@ function updateKeyHints(){
    ===================================================================== */
 const menuEl=document.getElementById('menu');
 const playBtn=document.getElementById('playBtn');
+let playResumeRun=false; // true when DROP IN should resume a running match of the same mode
 const statusLine=document.getElementById('statusLine');
 const statsCard=document.getElementById('statsCard');
 const statsGrid=document.getElementById('statsGrid');
@@ -2971,6 +2972,8 @@ function requestLock(){
 playBtn.addEventListener('click',()=>{
   audioInit();
   if(AC&&AC.state==='suspended') AC.resume();
+  // if a match is running and the selected tab differs from it, restart into the selected mode
+  playResumeRun = state.started && !state.matchOver && (MODE==='br')===(settings.gameMode==='br');
   requestLock();
 });
 renderer.domElement.addEventListener('click',()=>{
@@ -2986,6 +2989,8 @@ document.addEventListener('pointerlockchange',()=>{
     if(AC&&AC.state==='suspended') AC.resume();
     if(!state.started){ state.started=true; startSelectedMode(); }
     else if(state.matchOver){ startSelectedMode(); }
+    else if(!playResumeRun){ startSelectedMode(); } // tab changed mid-match: switch modes
+    playResumeRun=false;
     state.running=true;
   }else{
     state.running=false;
@@ -2997,7 +3002,8 @@ document.addEventListener('pointerlockchange',()=>{
 });
 
 function startSelectedMode(){
-  if(MODE==='br'||settings.gameMode==='br') startBRMatch();
+  // decide strictly by the menu selection, never by a stale MODE from a previous match
+  if(settings.gameMode==='br') startBRMatch();
   else startMatch();
 }
 function startMatch(){
@@ -3088,6 +3094,7 @@ window.addEventListener('keyup',e=>{
 
 function selectWeapon(i){
   if(editTarget) return;
+  if(MODE==='pvp' && !WEAPONS[i]) return; // empty hotbar slot: do nothing (Fortnite behaviour)
   if(preEdit) cancelPreEdit();
   buildMode=null;
   player.reloading=false;
@@ -6007,6 +6014,28 @@ applySettings(settings);
 updateKeyHints();
 syncMenuControls();
 updateHUD(true);
+// live debug/state probe for automated tests and console troubleshooting
+window.__dbg = {
+  get MODE(){ return MODE; },
+  get gameMode(){ return settings.gameMode; },
+  get started(){ return state.started; },
+  get roundActive(){ return state.roundActive; },
+  get countdown(){ return state.countdown; },
+  get matchOver(){ return state.matchOver; },
+  get player(){ return { pos: { x:+player.pos.x.toFixed(2), y:+player.pos.y.toFixed(2), z:+player.pos.z.toFixed(2) }, vel: { y:+player.vel.y.toFixed(2) }, hp: player.hp, shield: player.shield, alive: player.alive, crouch: !!player.crouch, sprint: !!player.isSprinting, onGround: !!player.onGround, eye: +player.eyeHeight.toFixed(2) }; },
+  get buildMode(){ return !!buildMode; },
+  get buildPiece(){ return buildMode || null; },
+  get buildMat(){ return buildMat; },
+  get structures(){ return structures.length; },
+  get mats(){ return getMats(); },
+  get weapon(){ return player.weapon; },
+  get ammo(){ return player.mag && player.mag.slice ? player.mag.slice() : player.mag; },
+  get reloading(){ return !!player.reloading; },
+  get editTarget(){ return !!editTarget; },
+  get editSel(){ return editSelections.size; },
+  get fps(){ return state.fps; },
+  get scores(){ return state.scores ? state.scores.slice() : null; },
+};
 requestAnimationFrame(animate);
 </script>
 </body>
