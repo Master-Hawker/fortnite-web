@@ -1,6 +1,6 @@
 # Fortnite Web — Box PvP + Battle Royale
 
-A single-file Three.js game. Open `fortnite_battle_royale.html` in any modern browser — no build step, no server needed.
+A single-file Three.js game. Open `index.html` in any modern browser — no build step, no server needed.
 
 ## Modes
 - **Box PvP** — the original creative build arena vs one bot.
