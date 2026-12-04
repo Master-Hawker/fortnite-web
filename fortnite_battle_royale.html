@@ -3067,6 +3067,7 @@ window.addEventListener('keydown',e=>{
      if (k === '7') { applyEditPattern('corner'); return; }
   }
   if(k===' ') e.preventDefault();
+  if(k==='z'&&!e.repeat&&pointerLocked&&!settingsModalOpen){ cycleBuildMat(); return; }
   if(settingsModalOpen||!pointerLocked) return;
 
   const act=actionForKey(k);
@@ -3082,7 +3083,6 @@ window.addEventListener('keydown',e=>{
   else if(act==='wall'||act==='ramp'||act==='floor'||act==='cone') toggleBuild(act);
   else if(act==='edit') handleEditKey();
   else if(act==='resetEdit'){ if(editTarget) resetFullEdit(); else if(preEdit) confirmPreEdit(); else if(player.alive) startReload(); }
-  else if(k==='z' && buildMode) { buildMat = (buildMat + 1) % 3; SFX.edit(); updateHUD(true); }
   else if(act==='clearBuilds'){
     if(settings.freebuild){ clearStructures(); SFX.collapse(); }
   }
@@ -3119,6 +3119,14 @@ function toggleBuild(type){
     for(const k in previewShapes) previewShapes[k].visible=(k===type);
     if(player.weapon===0){ player.equipTimer=0.35; SFX.equip(); }
   }
+  updateHUD(true);
+}
+
+/* ---- building material cycle (Fortnite: RMB or Z while in build mode) ---- */
+function cycleBuildMat(){
+  if(!buildMode||editTarget||preEdit) return;
+  buildMat=(buildMat+1)%3;
+  SFX.edit();
   updateHUD(true);
 }
 
@@ -3671,7 +3679,10 @@ document.addEventListener('mousedown',e=>{
     fireRequest=true;
     onLeftClick(e);
   }
-  if(e.button===2) rightDown=true;
+  if(e.button===2){
+    if(buildMode&&!editTarget&&!preEdit){ cycleBuildMat(); } // Fortnite: RMB cycles material in build mode
+    else rightDown=true;
+  }
 });
 document.addEventListener('mouseup',e=>{
   if(e.button===0){
@@ -6039,6 +6050,7 @@ window.__dbg = {
   get editProbe(){ const h=editRaycast(); return h? {idx:h.idx, col:h.col, row:h.row} : null; },
   get aimProbe(){ const h=raycastWorld(playerEyePos(),aimDirection(),9); return h? {dist:+h.dist.toFixed(2), structure:!!h.structure, owner:h.structure?h.structure.owner:null, hasTile:!!(h.collider&&h.collider.tile)} : null; },
   get fps(){ return state.fps; },
+  get fov(){ return +camera.fov.toFixed(1); },
   get scores(){ return state.scores ? state.scores.slice() : null; },
 };
 requestAnimationFrame(animate);
