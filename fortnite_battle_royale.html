@@ -332,6 +332,10 @@
   #useFill{background:linear-gradient(90deg,#8dffc2,#2bd671);}
   #stormVignette{position:absolute;inset:0;opacity:0;transition:opacity .5s;
     box-shadow:inset 0 0 180px 60px rgba(150,60,255,.55);}
+  #toastMsg{position:absolute;left:50%;top:16%;transform:translateX(-50%);
+    padding:10px 22px;background:rgba(10,20,40,.85);border:1px solid rgba(120,180,255,.4);
+    border-radius:8px;font-weight:800;font-size:14px;letter-spacing:1px;color:#dce9ff;
+    opacity:0;transition:opacity .3s;pointer-events:none;z-index:30;text-align:center;}
   #dmgVignette{position:absolute;inset:0;opacity:0;transition:opacity .35s;
     background:radial-gradient(ellipse at center,rgba(255,0,0,0) 52%,rgba(190,15,25,.55) 100%);}
   #dropHint{position:absolute;left:50%;top:20%;transform:translateX(-50%);display:none;
@@ -357,6 +361,7 @@
   <div id="useWrap"><div class="bar-label" id="useLabel">USING</div><div class="bar"><div id="useFill" class="fill"></div></div></div>
   <div id="stormVignette"></div>
   <div id="dmgVignette"></div>
+  <div id="toastMsg"></div>
   <div id="dropHint"></div>
   <div id="scorebar">
     <span class="pname you">YOU</span>
@@ -393,10 +398,11 @@
       <div class="slot" data-slot="4" style="display:none"><span class="key">5</span><span class="wname">—</span></div>
     </div>
     <div id="buildSlots" aria-label="Build selection">
-      <div class="build-slot" data-build="wall"><span class="build-key">Q</span><span class="build-name">WALL</span></div>
-      <div class="build-slot" data-build="ramp"><span class="build-key">F</span><span class="build-name">RAMP</span></div>
-      <div class="build-slot" data-build="floor"><span class="build-key">V</span><span class="build-name">FLOOR</span></div>
-      <div class="build-slot" data-build="cone"><span class="build-key">T</span><span class="build-name">CONE</span></div>
+      <div class="build-slot" data-build="wall"><span class="build-key">F1</span><span class="build-name">WALL</span></div>
+      <div class="build-slot" data-build="ramp"><span class="build-key">F3</span><span class="build-name">RAMP</span></div>
+      <div class="build-slot" data-build="floor"><span class="build-key">F2</span><span class="build-name">FLOOR</span></div>
+      <div class="build-slot" data-build="cone"><span class="build-key">F4</span><span class="build-name">CONE</span></div>
+      <div class="build-slot" data-build="trap"><span class="build-key">F5</span><span class="build-name">TRAP</span></div>
     </div>
     <div id="ammoDisp" style="font-size:15px;font-weight:900;color:#cfe8ff;letter-spacing:2px;min-height:20px;"></div>
     <div id="buildHint"></div>
@@ -503,10 +509,11 @@ const DEFAULT_SETTINGS={
   sensX:1.0, sensY:1.0, adsSens:0.75, buildSens:1.0,
   keybinds:{
     forward:'w', back:'s', left:'a', right:'d',
-    jump:'space', sprint:'shift', crouch:'c',
+    jump:'space', sprint:'shift', crouch:'ctrl',
     pick:'1', slot1:'2', slot2:'3', slot3:'4', slot4:'5', slot5:'6',
     interact:'e',
-    wall:'q', ramp:'f', floor:'v', cone:'t',
+    buildToggle:'q',
+    wall:'f1', floor:'f2', ramp:'f3', cone:'f4', trap:'f5',
     edit:'g', resetEdit:'r', clearBuilds:'b'
   }
 };
@@ -536,6 +543,16 @@ function loadSettings(){
   if(typeof s.adsSens==='number') out.adsSens=clamp(s.adsSens,0.2,2);
   if(typeof s.buildSens==='number') out.buildSens=clamp(s.buildSens,0.2,2);
   if(s.keybinds&&typeof s.keybinds==='object'){
+    // legacy default binds (pre-Fortnite defaults): upgrade piece keys + crouch,
+    // keep anything the user actually rebound
+    if(s.keybinds.wall==='q'&&!s.keybinds.trap){
+      s=Object.assign({},s); s.keybinds=Object.assign({},s.keybinds);
+      if(s.keybinds.wall==='q') delete s.keybinds.wall;
+      if(s.keybinds.floor==='v') delete s.keybinds.floor;
+      if(s.keybinds.ramp==='f') delete s.keybinds.ramp;
+      if(s.keybinds.cone==='t') delete s.keybinds.cone;
+      if(s.keybinds.crouch==='c') delete s.keybinds.crouch;
+    }
     for(const a in out.keybinds)
       if(typeof s.keybinds[a]==='string'&&s.keybinds[a]) out.keybinds[a]=s.keybinds[a];
   }
@@ -2822,7 +2839,7 @@ function updateHUD(force){
   }else if(buildMode){
     const names={wall:'WALL',floor:'FLOOR',ramp:'RAMP',cone:'CONE'};
     const mName = MAT_STATS[buildMat].name;
-    buildHint.textContent='BUILDING: '+names[buildMode]+' ('+mName+') · LMB place · Z switch mat · '+keyDisplay(settings.keybinds[buildMode])+' exit';
+    buildHint.textContent='BUILDING: '+names[buildMode]+' ('+mName+') · LMB place · RMB switch mat · '+keyDisplay(settings.keybinds.buildToggle)+' exit';
   }else if(editTarget){
     buildHint.textContent='EDIT MODE · LMB cut · '+keyDisplay(settings.keybinds.edit)+' confirm';
   }else buildHint.textContent='';
@@ -2852,7 +2869,8 @@ function updateKeyHints(){
     ['PICKAXE',keyDisplay(kb.pick)],
     ['SLOTS',[kb.slot1,kb.slot2,kb.slot3,kb.slot4,kb.slot5].map(keyDisplay).join(' ')],
     ['INTERACT / LOOT',keyDisplay(kb.interact)],
-    ['SWITCH MATERIAL','Z'],
+    ['SWITCH MATERIAL','RMB / Z'],
+    ['BUILD MODE',keyDisplay(kb.buildToggle)],
     ['WALL',keyDisplay(kb.wall)],['RAMP',keyDisplay(kb.ramp)],
     ['FLOOR',keyDisplay(kb.floor)],['CONE',keyDisplay(kb.cone)],
     ['EDIT',keyDisplay(kb.edit)],['CONFIRM EDIT',keyDisplay(kb.resetEdit)],
@@ -3080,6 +3098,11 @@ window.addEventListener('keydown',e=>{
   else if(act==='slot4') selectWeapon(3);
   else if(act==='slot5') selectWeapon(4);
   else if(act==='interact'){ if(MODE==='br') doInteract(); }
+  else if(act==='buildToggle'){
+    if(buildMode){ buildMode=null; previewGroup.visible=false; updateHUD(true); }
+    else toggleBuild(lastBuildPiece);
+  }
+  else if(act==='trap'){ toast('TRAPS — coming soon (not available yet)'); }
   else if(act==='wall'||act==='ramp'||act==='floor'||act==='cone') toggleBuild(act);
   else if(act==='edit') handleEditKey();
   else if(act==='resetEdit'){ if(editTarget) resetFullEdit(); else if(preEdit) confirmPreEdit(); else if(player.alive) startReload(); }
@@ -3112,6 +3135,7 @@ function selectWeapon(i){
 function toggleBuild(type){
   if(editTarget) return;
   if(preEdit) cancelPreEdit();
+  if(type&&type!=='trap') lastBuildPiece=type;
   if(buildMode===type){ buildMode=null; }
   else{
     buildMode=type;
@@ -3120,6 +3144,16 @@ function toggleBuild(type){
     if(player.weapon===0){ player.equipTimer=0.35; SFX.equip(); }
   }
   updateHUD(true);
+}
+
+let lastBuildPiece='wall';
+let toastTimer=null;
+function toast(msg){
+  const el=document.getElementById('toastMsg');
+  if(!el) return;
+  el.textContent=msg; el.style.opacity='1';
+  if(toastTimer) clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>{ el.style.opacity='0'; },1800);
 }
 
 /* ---- building material cycle (Fortnite: RMB or Z while in build mode) ---- */
@@ -4204,7 +4238,8 @@ const ACTION_LABELS={
   jump:'Jump', sprint:'Sprint', crouch:'Crouch',
   pick:'Pickaxe', slot1:'Weapon Slot 1', slot2:'Weapon Slot 2', slot3:'Weapon Slot 3',
   slot4:'Weapon Slot 4', slot5:'Weapon Slot 5', interact:'Interact / Pickup',
-  wall:'Build Wall', ramp:'Build Ramp', floor:'Build Floor', cone:'Build Cone',
+  buildToggle:'Toggle Build Mode',
+  wall:'Build Wall', ramp:'Build Ramp / Stairs', floor:'Build Floor', cone:'Build Cone / Roof', trap:'Place Trap',
   edit:'Edit / Pre-Edit', resetEdit:'Confirm Edit', clearBuilds:'Clear Builds (Freebuild)'
 };
 const KEYBIND_ORDER=Object.keys(DEFAULT_SETTINGS.keybinds);
